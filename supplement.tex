@@ -1,6 +1,8 @@
 \documentclass[10pt]{article}
 \usepackage[margin=2cm]{geometry}
 \usepackage{amsmath,amssymb,booktabs,graphicx,url,array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \newcommand{\iseql}{ISEQL\textsuperscript{+}}
 \newcommand{\tf}[1]{\texttt{#1}}
 \newcommand{\rel}[1]{\mathit{#1}}
@@ -10,7 +12,7 @@
 \setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
 \title{Supplementary Material\\[2pt]\large Toward Traceable Payment Fraud Features with ISEQL+ Interval Specifications}
 \author{Trang Thuy Pham, Fabio Persia}
-\date{Revision 6 (revision-4 evidence, repaired release, grouping sensitivity)}
+\date{Revision 7 (camera-ready: P3 readings verified and corrected, full model comparison, excluded candidates)}
 \begin{document}
 \sloppy
 \maketitle
@@ -32,6 +34,8 @@ P6 & PCI DSS v4.0 Req.\ 8.3.4 (system-access lockout after at most 10 invalid at
 \bottomrule
 \end{tabular}
 \normalsize
+
+\textbf{Excluded candidates.} Three further patterns were considered and excluded under the selection criteria of the main text. \emph{Geographic impossibility}, one card used at two distant locations within a physically implausible interval, is not computable: IEEE-CIS provides only an anonymized billing-region code (\tf{addr1}), not coordinates, so travel-time infeasibility cannot be derived. \emph{Mule networks}, layered transfers through a chain of intermediary accounts, are not computable either: the data is a transaction log without account-to-account links, so the transfer graph is absent. \emph{Dormancy reactivation}, sudden activity on a long-inactive account, is expressible with the unconstrained Before operator and a large gap threshold; it needs neither an overlap nor a cardinality constraint, so it would not exercise either \iseql{} extension.
 
 \section*{S2. Preprocessing, conformance and prefix invariance}
 \textbf{Device preprocessing (revision 4).} The map is fitted on the training split and frozen. Compared with the earlier whole-log fit, 1,687 device values change (934 / 256 / 497 in train / validation / test) and 798 P2 flags change (499 / 126 / 173). A synthetic fixture (S4) shows why a whole-log fit can alter an earlier novelty flag when future rows are appended, while a frozen training map cannot. Category dictionaries for LightGBM cover the whole log. These are vocabulary metadata, not fitted statistics: levels absent from training receive no splits of their own. We therefore claim only that the device-level map (and hence P2) is fitted on training data, not that every part of preprocessing is.
@@ -125,7 +129,12 @@ The proposition is a non-equivalence result about pairwise overlap-ratio constra
 
 \section*{S4. Specification fixtures} (\tf{spec\_fixtures\_v4.py}; all pass; exits non-zero on failure)
 \begin{itemize}\itemsep1pt
-\item \textbf{P3 escalation spans} are typed tuples $\rel{Esc}(id_i,id_k,g,t_i,t_k)$ for same-group ordered pairs with $t_i<t_k$ and $a_k>10a_i$. They involve no segmentation and no monotonicity of intermediate amounts. A span qualifies for anchor $t$ if it ends inside $w=[t-3600,t-1]$ (LOJ $\cup$ DJ) and at least 80\% of its chronons lie inside $w$.
+\item \textbf{P3 escalation spans} are typed tuples $\rel{Esc}(id_i,id_k,g,t_i,t_k)$ for same-group ordered pairs with $t_i<t_k$ and $a_k>10a_i$; the inequality on time is strict, so two events with the same timestamp form no span. Spans involve no segmentation and no monotonicity of intermediate amounts. Two readings are evaluated (S9); in both, other events of the group at the anchor's timestamp are excluded, as start and as end of a span, and the predicate holds if at least one span qualifies.
+\begin{itemize}
+\item \emph{History-only}, $\Phi_3^{H}(t)$: both events precede the anchor, and a span qualifies if $t_k\in w=[t-3600,t-1]$ (LOJ $\cup$ DJ) and at least 80\% of its chronons lie inside $w$, i.e.\ $\#([t_i,t_k]\cap w)\ge 0.8\,(t_k-t_i+1)$.
+\item \emph{Anchor-closing}, $\Phi_3^{A}(t)$: every span admitted by $\Phi_3^{H}$, plus spans closed by the anchor itself ($t_k=t$, $a_k$ the anchor amount, $t_i<t$), whose coverage is measured on $w^{A}=[t-3600,t]$, an interval of 3,601 chronons: $\#([t_i,t]\cap w^{A})\ge 0.8\,(t-t_i+1)$. Hence $\Phi_3^{H}(t)$ implies $\Phi_3^{A}(t)$.
+\end{itemize}
+Fixtures:
 \begin{itemize}
 \item Amounts [1, 2, 20] qualify; the reversed [20, 2, 1] do not; both have spread 2.478.
 \item A cross-group pair is not a span.
@@ -158,6 +167,19 @@ boundary event at exactly $-180$\,s, included (3537612) & 1 & 0 & 0.000 & no & l
 non-alert at 0.5 (3494766) & 2 & 1 & 0.500 & no & legitimate / 0.271 \\
 \bottomrule
 \end{tabular}\end{center}
+The first fixture was Fig.~1 of the accepted paper; it is reproduced here as Fig.~S3. The anchor is in \tf{card1} group 16346, and its single eligible prior event is \$8.115 at $t-176$\,s. The rule alert is separate from the model score: D scores the anchor 0.901, while P1's SHAP attribution for it is 0.
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,node distance=2.2mm,
+  box/.style={draw,rounded corners=1.5pt,align=center,inner sep=2.5pt,minimum height=7mm,fill=#1},box/.default=white,
+  arr/.style={-{Stealth[length=1.5mm]},thick}]
+\node[box=blue!6,text width=25mm] (spec) {\textbf{Specification P1}\\ rank coverage $\geq 0.6$\\ over $w_{180}$ (Table~I)};
+\node[box=orange!8,text width=29mm,right=of spec] (stat) {\textbf{Eligible history}\\ one event, $t-176$\,s, \$8.115\\ ranks: $\varphi_1=m/n=1/1$};
+\node[box=green!8,text width=22mm,right=of stat] (alert) {\textbf{Rule alert}\\ $\widehat\Phi_1=1$ since\\ $\varphi_1\geq 0.6$};
+\draw[arr] (spec) -- (stat); \draw[arr] (stat) -- (alert);
+\end{tikzpicture}\\
+\footnotesize Fig.\ S3. Source-to-alert trace of anchor 3575098 (test month; Fig.~1 of the accepted version).
+\end{center}
+
 A synthetic illustration (not data): a group-A anchor at $t=200$ with \$150 has earlier events \$4 ($t=20$), \$7 ($t=100$) and \$30 ($t=180$). A group-B event at 150 is ineligible, a group-A event at 200 is tied and excluded, and one at 210 is unavailable. So $\varphi_1=2/3$ and the rule fires although the current amount is large.
 
 \section*{S6. Configuration}
@@ -178,6 +200,22 @@ A synthetic illustration (not data): a group-A anchor at $t=200$ with \$150 has 
 \end{itemize}
 
 \section*{S7. Additional results (revision 4)}
+\textbf{Main comparison, both splits} (C: standard features; D: C plus the eight statistics; \tf{analysis/results/significance\_v4.csv}). Main-text Table~II reports the test month only.
+\begin{center}\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Val.\ ROC-AUC & Val.\ PR-AUC & Test ROC-AUC & Test PR-AUC \\
+\midrule
+C & 0.9145 & 0.5634 & 0.8921 & 0.5247 \\
+D & 0.9133 & 0.5581 & 0.8916 & 0.5259 \\
+\midrule
+$\Delta$ (D $-$ C) & $-0.0012$ & $-0.0053$ & $-0.0005$ & $+0.0012$ \\
+\quad 95\% group CI & [$-0.0030$, $0.0005$] & [$-0.0104$, $-0.0002$] & [$-0.0027$, $0.0015$] & [$-0.0036$, $0.0061$] \\
+\quad DeLong $p$ & 0.016 & -- & 0.345 & -- \\
+\bottomrule
+\end{tabular}\end{center}
+Early stopping uses validation AUC, so the validation columns are descriptive. The paired \tf{card1}-group bootstrap is the primary interval; the DeLong test assumes independent transactions and is secondary (S6).
+
 \textbf{Ablation} (contribution $=$ AUC(D) $-$ AUC(D without pattern), $\times10^{-3}$, with paired 95\% group intervals). These are exploratory single fits.
 \begin{center}\footnotesize
 \begin{tabular}{@{}lcc@{}}
@@ -326,6 +364,21 @@ Statistic & Specification evaluated & Rows & Disagreement \\
 
 \emph{P1 on wall-clock time.} With point-interval partners $C_{\mathrm{time}}(w)\le n/|w|$, so $C_{\mathrm{time}}\ge 0.6$ over 180 chronons needs 108 covered seconds. The largest 180\,s history in the data has $n=21$ (ceiling 0.117); explicit evaluation of all 51,996 anchors with a non-empty history gives a maximum of 0.022 and no alert at any threshold at or above 0.05. The rank bijection of S3 is therefore load-bearing: without it the constraint is unsatisfiable at the declared $p$.
 
-\emph{P3's faithful span specification.} $\rel{Esc}\ \lc{\geq 0.8}(\op{LOJ}\cup\op{DJ})\ w_{3600}$ can be evaluated even though its witness statistic is a lossy summary (candidate spans satisfy $\mathrm{inside}\le 3600$ and $\mathrm{inside}/L\ge 0.8$, hence $L\le 4500$, so a 4{,}500\,s lookback is exact). On the test month it yields 2,445 alerts and 68 true positives, precision 2.78\%, lift 0.80; allowing the anchor to close the span yields 3,676 alerts, 120 true positives, lift 0.94, and the two readings differ on 1,231 anchors. Both are below the base rate. At a count-matched threshold the specification and \tf{escalation\_ratio\_1h} share only 1,587 alerts (Jaccard 0.48, 858 specification-only and 859 statistic-only); 15,652 anchors have a non-zero statistic with no qualifying span and 63 the converse. The summary is therefore not a conservative approximation of the specification in either direction.
+\emph{P3's faithful span specification} (\tf{engine/run\_p3.py}; definitions in S4). $\rel{Esc}\ \lc{\geq 0.8}(\op{LOJ}\cup\op{DJ})\ w_{3600}$ can be evaluated even though its witness statistic is a lossy summary. A span that starts before $t-3600$ and ends at $t-u$ ($u\ge 1$ history-only, $u=0$ anchor-closing) has $\mathrm{inside}=3601-u$ and $L=t-u-t_i+1$, so $\mathrm{inside}\ge 0.8L$ requires $t-t_i\le 4500.25-0.25u$. No qualifying span therefore starts before $t-4500$, and a 4{,}500\,s lookback is exact for both readings. On the test month the history-only reading yields 2,444 alerts and 68 positives, precision 2.78\%, lift 0.80; the anchor-closing reading yields 3,676 alerts, 120 positives, lift 0.94. Both are below the base rate. Every history-only alert is also an anchor-closing alert (checked on the alert sets), so the readings differ on 1,232 anchors, each with a qualifying span closed by the anchor itself (52 positives).
+
+\emph{Comparison with the statistic.} For a reading with $k$ span alerts, the count-matched threshold $\tau$ is the $(k{+}1)$-th largest test-month value of \tf{escalation\_ratio\_1h}, and the statistic alerts when $\varphi\ge\tau$. No other test-month value equals $\tau$ in either reading, so exactly $k+1$ anchors alert and no tie is broken. The fixed-threshold row applies the history-only $\tau$ to the anchor-closing set. Thresholds are exploratory matching devices, not decision rules, and agreement between alert sets does not establish the behavioral validity of either representation.
+\begin{center}\footnotesize
+\begin{tabular}{@{}lrcrrrrc@{}}
+\toprule
+Reading & Span alerts & $\tau$ & Statistic alerts (pos.) & Common & Span-only & Statistic-only & Jaccard \\
+\midrule
+History-only, count-matched & 2,444 & 2.2694 & 2,445 (55) & 1,587 & 857 & 858 & 0.481 \\
+Anchor-closing, count-matched & 3,676 & 1.8622 & 3,677 (93) & 2,060 & 1,616 & 1,617 & 0.389 \\
+Anchor-closing, history-only $\tau$ & 3,676 & 2.2694 & 2,445 (55) & 1,662 & 2,014 & 783 & 0.373 \\
+\bottomrule
+\end{tabular}\end{center}
+At the declared 0.8 the statistic fires on 11,209 test anchors (373 positives). Under the history-only reading, 15,653 anchors have a non-zero statistic and no qualifying span, and 63 the converse; under the anchor-closing reading the figures are 14,944 and 586. The summary is therefore not a conservative approximation of either reading, in either direction.
+
+\emph{Verification and correction.} An independently written full pair enumeration (\tf{engine/verify\_p3.py}) reproduces both alert sets anchor by anchor. It also exposed one discrepancy in the previously released \tf{run\_p3.py}: two historical events with the same timestamp (\$29.00 and \$768.95, 88\,s before anchor 3558808) were counted as a span, contrary to $t_i<t_k$. Enforcing the strict inequality removes that single history-only alert. The previous revision therefore reported 2,445 history-only alerts, 2,446 count-matched statistic alerts, 858 span-only and 859 statistic-only alerts, Jaccard 0.480, 1,231 differing anchors and 15,652 non-zero statistics without a span; the anchor-closing count, the 1,587 common alerts, the 68 positives and the 63 converse cases are unchanged.
 
 \end{document}

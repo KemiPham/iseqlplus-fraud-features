@@ -1,7 +1,9 @@
 # Traceable payment-fraud features with ISEQL+ interval specifications
 
 Companion material for T. T. Pham and F. Persia, *Toward Traceable Payment Fraud
-Features with ISEQL+ Interval Specifications*, submitted to IEEE ICSC 2027.
+Features with ISEQL+ Interval Specifications*, accepted at IEEE ICSC 2027
+(short paper, camera-ready version). This repository is the supplementary
+material cited as reference [22] in the paper.
 
 ## Contents
 
@@ -14,11 +16,24 @@ Features with ISEQL+ Interval Specifications*, submitted to IEEE ICSC 2027.
   IEEE-CIS data.
 - `analysis/` — scripts generating the reported numbers for the manual-feature
   checks, models, rules, diagnostics and grouping sensitivity.
-- `engine/` — the scoped interval-join evaluator and its checks (Supplement S9).
+- `engine/` — the scoped interval-join evaluator and its checks (Supplement S9),
+  including the P3 span predicate (`run_p3.py`) and its independent check
+  (`verify_p3.py`); `engine/results_p3/` holds the P3 alert-set identifiers and
+  the count-matched comparison.
 - `analysis/results/` — result tables, logs, device map, drop manifest, model
   scores and SHAP summaries keyed by `TransactionID` (labels removed), hashes.
 - `traces/` — three replayable trace fixtures; need no data.
 - `RUN.md` — execution order. Every check exits non-zero on failure.
+
+## Camera-ready correction (P3)
+
+The independent check `engine/verify_p3.py` found that the previously released
+`engine/run_p3.py` counted two earlier transactions with the same timestamp as
+an escalation span, contrary to the strict order `t_i < t_k` of the
+specification. The corrected script yields 2,444 history-only alerts (previously
+2,445); the anchor-closing count, 3,676, is unchanged. Supplement S9 and
+`engine/RESULTS_engine.md` list every affected value. The code before the
+correction is kept under the tag `icsc2027-pre-camera-ready`.
 
 ## Data
 

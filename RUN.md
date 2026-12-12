@@ -35,7 +35,8 @@ Every script exits with a non-zero status if a primary check fails.
    `python3 engine/run_eval.py` (8c: sweep and materializing evaluators vs the manual vectors on all 590,540 rows)
    `python3 engine/run_alerts.py` (8d: witness alerts and the composed burst constraint)
    `python3 engine/run_p1_readings.py` (8e: P1 under the rank and wall-clock readings)
-   `python3 engine/run_p3.py` (8f: P3's conceptual escalation-span predicate, both readings)
+   `python3 engine/run_p3.py` (8f: P3's conceptual escalation-span predicate, both readings; strict `t_i < t_k`)
+   `python3 engine/verify_p3.py` (8f': independent pair enumeration of both P3 readings; checks the alert sets of 8f, the subset relation and the count-matched comparisons; about 20 s)
    `python3 engine/test_inexpressibility.py` (8g: the pairwise-profile proposition, exact rational arithmetic)
    Override paths with `ISEQL_DATA` and `ISEQL_OUT` if your layout differs.
    Recorded outputs are `engine/results_*.txt`; see `engine/RESULTS_engine.md`.
