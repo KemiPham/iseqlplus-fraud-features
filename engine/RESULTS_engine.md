@@ -8,7 +8,7 @@ fraud base rate 3.4763%).
 Run from the repository root, in the order given in `RUN.md` step 8:
 `engine/test_ops.py`, `engine/ref_pandas.py` (writes `engine/out/ref.parquet`),
 `engine/run_eval.py`, `engine/run_alerts.py`, `engine/run_p1_readings.py`,
-`engine/run_p3.py`, `engine/test_inexpressibility.py`. Paths can be overridden
+`engine/run_p3.py`, `engine/verify_p3.py`, `engine/test_inexpressibility.py`. Paths can be overridden
 with the `ISEQL_DATA` and `ISEQL_OUT` environment variables.
 
 ## 1. The operators are executable and agree with the paper's examples
@@ -100,32 +100,60 @@ point interval `[t_j, t_j]`:
 The rank bijection is therefore load-bearing rather than a notational
 convenience: without it the constraint is unsatisfiable on point-interval data.
 
-## 5. P3's faithful specification, evaluated for the first time
+## 5. P3's faithful specification: two readings, verified
 
-`results_run_p3.txt`. P3 is the row labelled a lossy summary and it has
-no rule alert in the published table. The engine evaluates
-`Esc ^{(>=0.8)}(LOJ union DJ) w_3600` directly. Candidate spans satisfy
-`inside <= 3600` and `inside/L >= 0.8`, hence `L <= 4500`, so a 4500 s lookback
-is exact rather than a heuristic cut.
+`results_run_p3.txt` (corrected script) and `results_verify_p3.txt` (independent
+check). P3 is the row labelled a lossy summary and it has no rule alert in the
+published table. The engine evaluates `Esc ^{(>=0.8)}(LOJ union DJ) w_3600`
+directly, under two readings (Supplement S4):
+
+- **history-only** `Phi3H(t)`: both events strictly before the anchor; the span
+  ends in `w = [t-3600, t-1]` with `#([t_i,t_k] ^ w) >= 0.8 (t_k - t_i + 1)`;
+- **anchor-closing** `Phi3A(t)`: every history-only span, plus spans closed by the
+  anchor itself (`t_k = t`), with coverage on `[t-3600, t]` (3,601 chronons).
+
+In both, a span needs `t_i < t_k` strictly and `a_k > 10 a_i`, and other events
+of the group at the anchor's timestamp are excluded. A span that starts before
+`t-3600` and ends at `t-u` (`u >= 1` history-only, `u = 0` anchor-closing) needs
+`t - t_i <= 4500.25 - 0.25u`, so a 4500 s lookback is exact for both readings.
 
 | | alerts | TP | precision | lift |
 |---|---|---|---|---|
-| faithful span spec, history-only | 2,445 | 68 | 2.781% | **0.800** |
+| faithful span spec, history-only | 2,444 | 68 | 2.782% | **0.800** |
 | faithful span spec, anchor-closing | 3,676 | 120 | 3.264% | 0.939 |
 | `escalation_ratio_1h >= 0.8` (the statistic) | 11,209 | 373 | 3.328% | 0.957 |
-| `escalation_ratio_1h >= 2.2685` (count-matched) | 2,446 | 55 | 2.249% | 0.647 |
+| `escalation_ratio_1h >= 2.2694` (count-matched to history-only) | 2,445 | 55 | 2.249% | 0.647 |
+| `escalation_ratio_1h >= 1.8622` (count-matched to anchor-closing) | 3,677 | 93 | 2.529% | 0.728 |
 
-Both faithful readings have lift below 1, i.e. they select transactions *less*
-likely to be fraud than the base rate. The specification does not fix whether
-the anchor may close the span; the two readings differ on 1,231 test-month
-anchors, which is a specification ambiguity the statistic hides.
+Both faithful readings have lift below 1. Every history-only alert is also an
+anchor-closing alert; the readings differ on 1,232 test-month anchors, all of
+them closed by the anchor (52 TP).
 
-Query-to-feature disagreement (history-only reading): at a count-matched
-threshold the statistic and the specification share only 1,587 of their alerts,
-Jaccard **0.480**, with 858 spec-only and 859 statistic-only. 15,652 anchors have
-a non-zero statistic with no qualifying span; 63 have a qualifying span with a
-zero statistic. The summary is not a conservative approximation of the
-specification in either direction.
+Count matching: for `k` span alerts the threshold is the `(k+1)`-th largest
+test-month value of the statistic, and the statistic alerts when `>=` it. No
+other test-month value equals the threshold, so exactly `k+1` anchors alert.
+
+| reading | common | spec-only | stat-only | Jaccard | stat > 0, no span | span, stat = 0 |
+|---|---|---|---|---|---|---|
+| history-only | 1,587 | 857 | 858 | **0.481** | 15,653 | 63 |
+| anchor-closing | 2,060 | 1,616 | 1,617 | **0.389** | 14,944 | 586 |
+
+At the history-only threshold the anchor-closing set shares 1,662 alerts with
+the statistic (Jaccard 0.373). The summary is not a conservative approximation
+of either reading, in either direction. Alert-set identifiers and the
+comparison table are in `results_p3/`.
+
+**Correction (camera-ready revision).** `verify_p3.py` enumerates every ordered
+pair in `[t-8100, t)` without the lookback derivation. It agrees with the
+corrected `run_p3.py` on all 92,427 anchors for both readings. The previously
+released `run_p3.py` did not test `t_i < t_k`, so two earlier events with the
+same timestamp (\$29.00 and \$768.95, 88 s before anchor 3558808) counted as a
+span. That single history-only alert is removed. Previously reported values:
+2,445 alerts, threshold 2.2685, 2,446 statistic alerts, 858 / 859 exclusive,
+Jaccard 0.480, 1,231 differing anchors, 15,652 non-zero statistics without a
+span. The anchor-closing count, the 1,587 common alerts, the 68 TP and the 63
+converse cases are unchanged. The released version is kept under the tag
+`icsc2027-pre-camera-ready`.
 
 ## 6. Set-level coverage is inexpressible by pairwise overlap ratios
 

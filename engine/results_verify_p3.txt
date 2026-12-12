@@ -1,0 +1,38 @@
+test-month anchors 92427, with a prior event in the last 8100 s: 48017
+
+1. Reproduction of the recorded counts (full enumeration, strict t_i < t_k)
+  history-only    alerts  2444  fraud+   68  lift 0.800
+  PASS  history-only alerts/fraud+ = (2444, 68)
+  anchor-closing  alerts  3676  fraud+  120  lift 0.939
+  PASS  anchor-closing alerts/fraud+ = (3676, 120)
+
+2. Agreement with engine/run_p3.py (corrected), anchor by anchor
+  PASS  history-only alert set identical (0 mismatches)
+  PASS  anchor-closing alert set identical (0 mismatches)
+  released (uncorrected) run_p3.py: history-only 2445 alerts, differs on TransactionID [np.int64(3558808)]; anchor-closing differs on 0
+  PASS  reading H: admitting tied pairs t_i = t_k changes 1 alert(s) (expected 1)
+  PASS  reading A: admitting tied pairs t_i = t_k changes 0 alert(s) (expected 0)
+
+3. Subset relation and the differing anchors
+  PASS  every history-only alert is an anchor-closing alert (H \ A = 0)
+  PASS  readings differ on 1232 anchors
+  PASS  all differing anchors are anchor-closing only (1232)
+  PASS  each anchor-closing-only alert has a span ending at the anchor (1232/1232)
+  anchor-closing-only anchors: 1232, fraud+ 52, lift 1.214
+
+4. Count-matched statistic comparison (rule of run_p3.py, applied to each reading)
+   threshold = (k+1)-th largest test-month statistic, k = number of span alerts;
+   alert if statistic >= threshold, so tied values at the threshold are all included.
+  history-only    k  2444 thr 2.2694 (values at thr: 1)  stat alerts  2445 fraud+   55 lift 0.647
+                  common N=1587  span-only I=857  stat-only J=858  Jaccard 0.481  | stat>0,no span 15653 | span,stat=0 63
+  PASS  history-only count-matched 2445 / 1587 / 857 / 858
+  PASS  history-only 15,653 / 63
+  anchor-closing  k  3676 thr 1.8622 (values at thr: 1)  stat alerts  3677 fraud+   93 lift 0.728
+                  common N=2060  span-only I=1616  stat-only J=1617  Jaccard 0.389  | stat>0,no span 14944 | span,stat=0 586
+  PASS  anchor-closing: N+I = span alerts, N+J = statistic alerts
+  anchor-closing at the history-only threshold 2.2694: stat alerts 2445, common 1662, span-only 2014, stat-only 783, Jaccard 0.373
+
+5. Sensitivity of the anchor-closing window boundary (not used in the paper)
+  [t-3599, t] instead of [t-3600, t]: alerts 3674 fraud+ 120 lift 0.940; differs from [t-3600,t] on 2 anchors
+
+all checks passed
