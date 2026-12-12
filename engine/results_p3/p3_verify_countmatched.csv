@@ -1,0 +1,4 @@
+reading,span_alerts,threshold,values_at_threshold,stat_alerts,stat_fraud,stat_lift,common_N,span_only_I,stat_only_J,jaccard,stat_nonzero_no_span,span_with_zero_stat
+history-only,2444,2.2693971733487164,1,2445,55,0.647,1587,857,858,0.481,15653.0,63.0
+anchor-closing,3676,1.8621951219512196,1,3677,93,0.728,2060,1616,1617,0.389,14944.0,586.0
+"anchor-closing, history-only threshold",3676,2.2693971733487164,1,2445,55,,1662,2014,783,0.373,,
